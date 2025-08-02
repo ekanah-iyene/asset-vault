@@ -287,3 +287,86 @@
         )
     )
 )
+
+(define-public (vote 
+    (proposal-id uint)
+    (vote-for bool)
+    (amount uint))
+    ;; Enables proportional voting on governance proposals based on token ownership
+    (let
+        (
+            (proposal (unwrap! (get-proposal proposal-id) err-not-found))
+            (asset-id (get asset-id proposal))
+            (balance (get-balance tx-sender asset-id))
+        )
+        (begin
+            (asserts! (>= balance amount) err-invalid-amount)
+            (asserts! (< stacks-block-height (get end-height proposal)) err-vote-ended)
+            (asserts! (is-none (get-vote proposal-id tx-sender)) err-vote-exists)
+
+            (map-set votes
+                { proposal-id: proposal-id, voter: tx-sender }
+                { vote-amount: amount }
+            )
+            (ok (map-set proposals
+                { proposal-id: proposal-id }
+                (merge proposal
+                    {
+                        votes-for: (if vote-for
+                            (+ (get votes-for proposal) amount)
+                            (get votes-for proposal)
+                        ),
+                        votes-against: (if vote-for
+                            (get votes-against proposal)
+                            (+ (get votes-against proposal) amount)
+                        )
+                    }
+                ))
+            )
+        )
+    )
+)
+
+;; READ-ONLY QUERY FUNCTIONS
+
+(define-read-only (get-asset-info (asset-id uint))
+    ;; Retrieves comprehensive information about a registered asset
+    (map-get? assets { asset-id: asset-id })
+)
+
+(define-read-only (get-balance (owner principal) (asset-id uint))
+    ;; Returns the token balance for a specific owner and asset combination
+    (default-to u0
+        (get balance
+            (map-get? token-balances
+                { owner: owner, asset-id: asset-id }
+            )
+        )
+    )
+)
+
+(define-read-only (get-proposal (proposal-id uint))
+    ;; Retrieves detailed information about a specific governance proposal
+    (map-get? proposals { proposal-id: proposal-id })
+)
+
+(define-read-only (get-vote (proposal-id uint) (voter principal))
+    ;; Returns voting information for a specific participant and proposal
+    (map-get? votes { proposal-id: proposal-id, voter: voter })
+)
+
+(define-read-only (get-price-feed (asset-id uint))
+    ;; Retrieves current oracle price data for asset valuation
+    (map-get? price-feeds { asset-id: asset-id })
+)
+
+(define-read-only (get-last-claim (asset-id uint) (claimer principal))
+    ;; Returns the last dividend claim amount for tracking distribution history
+    (default-to u0
+        (get last-claimed-amount
+            (map-get? dividend-claims
+                { asset-id: asset-id, claimer: claimer }
+            )
+        )
+    )
+)
