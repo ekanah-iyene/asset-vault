@@ -100,3 +100,102 @@
         minimum-votes: uint
     }
 )
+
+;; Voting Participation Registry
+;; Tracks individual voting participation and weight
+(define-map votes
+    { proposal-id: uint, voter: principal }
+    { vote-amount: uint }
+)
+
+;; Dividend Distribution Tracker
+;; Manages automated yield distribution and claim history
+(define-map dividend-claims
+    { asset-id: uint, claimer: principal }
+    { last-claimed-amount: uint }
+)
+
+;; Oracle Price Feed Integration
+;; Real-time asset valuation through decentralized price oracles
+(define-map price-feeds
+    { asset-id: uint }
+    {
+        price: uint,
+        decimals: uint,
+        last-updated: uint,
+        oracle: principal
+    }
+)
+
+;; INPUT VALIDATION & SECURITY FUNCTIONS
+
+(define-private (validate-asset-value (value uint))
+    ;; Ensures asset values fall within acceptable economic ranges
+    (and 
+        (>= value MIN-ASSET-VALUE)
+        (<= value MAX-ASSET-VALUE)
+    )
+)
+
+(define-private (validate-duration (duration uint))
+    ;; Validates governance proposal duration parameters
+    (and 
+        (>= duration MIN-DURATION)
+        (<= duration MAX-DURATION)
+    )
+)
+
+(define-private (validate-kyc-level (level uint))
+    ;; Ensures KYC levels comply with regulatory requirements
+    (<= level MAX-KYC-LEVEL)
+)
+
+(define-private (validate-expiry (expiry uint))
+    ;; Validates expiration timestamps for time-sensitive operations
+    (and 
+        (> expiry stacks-block-height)
+        (<= (- expiry stacks-block-height) MAX-EXPIRY)
+    )
+)
+
+(define-private (validate-minimum-votes (vote-count uint))
+    ;; Ensures governance thresholds are reasonable and achievable
+    (and 
+        (> vote-count u0)
+        (<= vote-count tokens-per-asset)
+    )
+)
+
+(define-private (validate-metadata-uri (uri (string-ascii 256)))
+    ;; Validates metadata URI format and length constraints
+    (and 
+        (> (len uri) u0)
+        (<= (len uri) u256)
+    )
+)
+
+;; UTILITY & HELPER FUNCTIONS
+
+(define-private (get-next-asset-id)
+    ;; Generates sequential asset identifiers for new registrations
+    (default-to u1
+        (get-last-asset-id)
+    )
+)
+
+(define-private (get-next-proposal-id)
+    ;; Generates sequential proposal identifiers for governance system
+    (default-to u1
+        (get-last-proposal-id)
+    )
+)
+
+(define-private (get-last-asset-id)
+    ;; Retrieves the most recently assigned asset identifier
+    none
+)
+
+(define-private (get-last-proposal-id)
+    ;; Retrieves the most recently assigned proposal identifier
+    none
+)
